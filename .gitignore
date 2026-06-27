@@ -1,0 +1,16 @@
+# ── Secrets et configuration locale ───────────────────────────────
+.env
+
+authentification-service/
+deployment_k8s/
+produit_back/
+produits_front/
+
+# ── IDE ────────────────────────────────────────────────────────────
+.idea/
+*.iml
+.vscode/
+
+# ── OS ─────────────────────────────────────────────────────────────
+.DS_Store
+Thumbs.db

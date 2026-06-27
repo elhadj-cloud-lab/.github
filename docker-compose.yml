@@ -1,0 +1,148 @@
+services:
+
+  # ─────────────────────────────────────────────────────────────────
+  # INFRASTRUCTURE
+  # ─────────────────────────────────────────────────────────────────
+
+  postgres-auth:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_AUTH_DB:-auth_db}
+      POSTGRES_USER: ${POSTGRES_AUTH_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_AUTH_PASSWORD:-postgres}
+    volumes:
+      - postgres_auth_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_AUTH_USER:-postgres} -d ${POSTGRES_AUTH_DB:-auth_db}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - lab-network
+
+  postgres-produit:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_PRODUIT_DB:-produit_db}
+      POSTGRES_USER: ${POSTGRES_PRODUIT_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PRODUIT_PASSWORD:-postgres}
+    volumes:
+      - postgres_produit_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_PRODUIT_USER:-postgres} -d ${POSTGRES_PRODUIT_DB:-produit_db}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - lab-network
+
+  redis:
+    image: redis:7-alpine
+    command: redis-server --save "" --appendonly no
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - lab-network
+
+  # Serveur mail local — UI accessible sur http://localhost:1080
+  maildev:
+    image: maildev/maildev
+    ports:
+      - "1080:1080"
+    networks:
+      - lab-network
+
+  # ─────────────────────────────────────────────────────────────────
+  # BACKENDS
+  # ─────────────────────────────────────────────────────────────────
+
+  auth-service:
+    build:
+      context: ./authentification-service
+    environment:
+      JWT_SECRET: ${JWT_SECRET}
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres-auth:5432/${POSTGRES_AUTH_DB:-auth_db}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_AUTH_USER:-postgres}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_AUTH_PASSWORD:-postgres}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      # Mail redirigé vers Maildev (pas de TLS ni auth nécessaires)
+      MAIL_USERNAME: ${MAIL_USERNAME:-test@local.dev}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-test}
+      SPRING_MAIL_HOST: maildev
+      SPRING_MAIL_PORT: 1025
+      SPRING_MAIL_PROPERTIES_MAIL_SMTP_AUTH: "false"
+      SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_ENABLE: "false"
+    depends_on:
+      postgres-auth:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: on-failure
+    networks:
+      - lab-network
+
+  produit-back:
+    build:
+      context: ./produit_back
+    environment:
+      JWT_SECRET: ${JWT_SECRET}
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres-produit:5432/${POSTGRES_PRODUIT_DB:-produit_db}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_PRODUIT_USER:-postgres}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PRODUIT_PASSWORD:-postgres}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+    depends_on:
+      postgres-produit:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: on-failure
+    networks:
+      - lab-network
+
+  # ─────────────────────────────────────────────────────────────────
+  # FRONTEND
+  # ─────────────────────────────────────────────────────────────────
+
+  produits-front:
+    build:
+      context: ./produits_front
+    networks:
+      - lab-network
+
+  # ─────────────────────────────────────────────────────────────────
+  # REVERSE PROXY — point d'entrée unique sur http://localhost
+  # Routing :
+  #   /users/* → auth-service:8080
+  #   /api/*   → produit-back:8081
+  #   /*       → produits-front:80
+  # ─────────────────────────────────────────────────────────────────
+
+  nginx:
+    image: nginx:1.27-alpine
+    ports:
+      - "${APP_PORT:-80}:80"
+    volumes:
+      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - auth-service
+      - produit-back
+      - produits-front
+    networks:
+      - lab-network
+
+# ─────────────────────────────────────────────────────────────────
+# VOLUMES & RÉSEAU
+# ─────────────────────────────────────────────────────────────────
+
+volumes:
+  postgres_auth_data:
+  postgres_produit_data:
+
+networks:
+  lab-network:
+    driver: bridge
