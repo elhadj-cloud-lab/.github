@@ -34,10 +34,10 @@ Lab microservices full-stack : authentification JWT, API REST produits/catégori
 
 | Projet | Stack | Port | Rôle |
 |---|---|---|---|
-| [`authentification-service`](./authentification-service) | Spring Boot 3.4 · JWT · Redis · PostgreSQL | `8080` | Login, register, JWT, refresh tokens, stats admin |
-| [`produit_back`](./produit_back) | Spring Boot 3.5 · OpenAPI · MapStruct · PostgreSQL | `8081` | API produits, catégories, images |
-| [`produits_front`](./produits_front) | Angular 21 · Bootstrap 5 · Chart.js | `4200` | SPA frontend, tableau de bord admin |
-| [`deployment_k8s`](./deployment_k8s) | Helm · ArgoCD · Kustomize · Sealed Secrets | — | GitOps : DEV + PROD |
+| [`authentification-service`](https://github.com/elhadj-cloud-lab/authentification_service) | Spring Boot 3.4 · JWT · Redis · PostgreSQL | `8080` | Login, register, JWT, refresh tokens, stats admin |
+| [`produit_back`](https://github.com/elhadj-cloud-lab/produit_back) | Spring Boot 3.5 · OpenAPI · MapStruct · PostgreSQL | `8081` | API produits, catégories, images |
+| [`produits_front`](https://github.com/elhadj-cloud-lab/produits_front) | Angular 21 · Bootstrap 5 · Chart.js | `4200` | SPA frontend, tableau de bord admin |
+| [`deployment_k8s`](https://github.com/elhadj-cloud-lab/deployment_k8s) | Helm · ArgoCD · Kustomize · Sealed Secrets | — | GitOps : DEV + PROD |
 
 ## Lancer en local — Docker Compose (recommandé)
 
